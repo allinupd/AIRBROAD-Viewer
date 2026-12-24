@@ -103,7 +103,7 @@ function render(){
   if(!state.live){v.src=base+'/loop?v='+state.loop;return play()}
   const url=base+'/'+target+'/index.m3u8';
   if(window.Hls&&Hls.isSupported()){
-    hls=new Hls({liveSyncDurationCount:3,manifestLoadingMaxRetry:10});
+    hls=new Hls({liveSyncDurationCount:4,maxLiveSyncPlaybackRate:1,manifestLoadingMaxRetry:10});
     hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal){playing='';setTimeout(render,2000)}});
     hls.on(Hls.Events.MANIFEST_PARSED,play);hls.loadSource(url);hls.attachMedia(v);
   }else{v.src=url;play()}
