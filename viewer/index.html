@@ -22,16 +22,14 @@ meter{width:100%;height:22px}#chat{height:320px;overflow-y:auto;background:var(-
 <div class="grid"><div>
 <div class="screen" id="screen"><video id="video" playsinline></video><div id="off">STREAM OFFLINE</div>
 <div id="bar"><button id="pp" data-v aria-label="Play o pause">❚❚</button><button id="snd" data-v aria-label="Mute o unmute">🔊</button><input id="vol" type="range" min="0" max="1" step="0.05" value="1" data-v aria-label="Volume"><span id="time" data-v></span><span class="sp"></span>
-<select id="res" data-v aria-label="Resolution"><option value="1080">⚙ 1080p</option><option value="720" selected>⚙ 720p</option><option value="480">⚙ 480p</option></select><button id="wide" data-v aria-label="Wide mode">▭</button><button id="full" aria-label="Full screen">⛶</button></div></div>
+<button id="wide" data-v aria-label="Wide mode">▭</button><button id="full" aria-label="Full screen">⛶</button></div></div>
 <p id="note" role="alert"></p>
 <div data-h>
-<div class="row"><button id="mute">Mute stream</button><button id="pause">Pause stream</button><button id="stop">Stop playback</button></div>
+<div class="row"><button id="mute">Mute stream</button><button id="pause">Pause stream</button></div>
 <label>Audio monitor<meter id="meter" min="0" max="1" high="0.85" optimum="0.4"></meter></label>
 <h2>For OBS or vMix</h2><div id="info"></div>
 <div class="row"><label for="file">Offline video loop</label><input type="file" id="file" accept="video/*"><button id="unloop">Remove loop</button></div>
-<h2>Live history</h2><div class="row"><label for="at">Schedule time</label><input type="datetime-local" id="at"></div><div class="row"><button data-all="hist">Select all</button><button data-del="hist">Delete</button></div><ul id="hist"></ul>
-<h2>Scheduled</h2><ul id="sched"></ul>
-<h2>Playback history</h2><div class="row"><button data-all="plays">Select all</button><button data-del="plays">Delete</button></div><ul id="plays"></ul>
+<h2>Live history</h2><div class="row"><button data-all="hist">Select all</button><button data-del="hist">Delete</button></div><ul id="hist"></ul>
 </div></div>
 <aside><h2>Comments</h2><div id="chat"></div><div class="row"><input id="name" placeholder="Your name" data-v><input id="msg" placeholder="Write a comment" maxlength="300"><button id="post">Send</button></div></aside></div></section>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script><script>window.CFG={"topic":"airbroad-5d6a95d57ab4aa6da241cf81","key":{"kty":"EC","x":"oW2FdsV96QuGdo_OeKrNdde8NdVL9zGEBwX02EyB7R4","y":"LhllyZSoCq9vtyXZY9XqoXMV9znkyOKIu6Le6QT-_Ws","crv":"P-256"}}</script>
@@ -71,7 +69,7 @@ function on(m){
     document.querySelectorAll(isHost?'[data-v]':'[data-h]').forEach(x=>x.hidden=true);
     if(isHost){localStorage.token=m.token;v.muted=true;info(m)}
   }
-  if(m.t==='state'){state=m;$('status').textContent=(m.live?(m.playback?'▶ PLAYBACK':'🔴 LIVE'):'Offline')+', '+m.count+' watching';render()}
+  if(m.t==='state'){state=m;$('status').textContent=(m.live?'🔴 LIVE':'Offline')+', '+m.count+' watching';render()}
   if(m.t==='level')$('meter').value=m.v;
   if(m.t==='msg')$('note').textContent=m.text;
   if(m.t==='comments'){$('chat').textContent='';m.comments.forEach(comment)}
@@ -86,14 +84,14 @@ function info(m){
 }
 function play(){v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})}).then(icons)}
 function render(){
-  const want=state.live?'live/'+state.sid+'/'+(isHost?480:$('res').value):state.loop?'loop'+state.loop:'';
+  const want=state.live?'live/'+state.sid+'/'+1080:state.loop?'loop'+state.loop:'';
   const hold=!isHost&&(stopped||state.paused);
   $('off').textContent=state.paused||stopped&&want?'STREAM PAUSED':'STREAM OFFLINE';
   $('off').hidden=!!want&&!state.paused&&!hold;
   $('off').style.background=isHost?'#0009':'#000';
   $('mute').textContent=state.muted?'Unmute stream':'Mute stream';$('mute').className=state.muted?'on':'';
   $('pause').textContent=state.paused?'Resume stream':'Pause stream';$('pause').className=state.paused?'on':'';
-  $('mute').disabled=$('pause').disabled=!state.live;$('stop').hidden=!state.playback;
+  $('mute').disabled=$('pause').disabled=!state.live;
   if(!isHost)v.volume=state.muted?0:+$('vol').value;
   icons();
   const target=hold?'':want;
@@ -103,7 +101,7 @@ function render(){
   if(!state.live){v.src=base+'/loop?v='+state.loop;return play()}
   const url=base+'/'+target+'/index.m3u8';
   if(window.Hls&&Hls.isSupported()){
-    hls=new Hls({liveSyncDurationCount:4,maxLiveSyncPlaybackRate:1,manifestLoadingMaxRetry:10});
+    hls=new Hls({liveSyncDuration:isHost?2:6,liveMaxLatencyDuration:isHost?5:15,maxLiveSyncPlaybackRate:isHost?1.5:1,manifestLoadingMaxRetry:10});
     hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal){playing='';setTimeout(render,2000)}});
     hls.on(Hls.Events.MANIFEST_PARSED,play);hls.loadSource(url);hls.attachMedia(v);
   }else{v.src=url;play()}
@@ -112,7 +110,6 @@ function icons(){$('pp').textContent=stopped?'▶':'❚❚';$('snd').textContent
 $('pp').onclick=()=>{stopped=!stopped;render()};
 $('snd').onclick=()=>{v.muted=!v.muted;icons()};
 $('vol').oninput=()=>{v.muted=false;if(!state.muted)v.volume=+$('vol').value;icons()};
-$('res').onchange=render;
 $('wide').onclick=()=>$('studio').classList.toggle('wide');
 function full(){
   if(document.fullscreenElement)return document.exitFullscreen();
@@ -122,16 +119,14 @@ $('full').onclick=full;
 onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'✕ Exit':'⛶';
 onkeydown=e=>{if(!isHost&&!$('studio').hidden&&e.key.toLowerCase()==='f'&&!e.ctrlKey&&e.target.tagName!=='INPUT')full()};
 setInterval(()=>{const s=Math.floor(v.currentTime);$('time').textContent=state.live?'● LIVE':Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500);
-$('mute').onclick=()=>send({t:'mute'});$('pause').onclick=()=>send({t:'pause'});$('stop').onclick=()=>send({t:'stopplay'});
+function catchUp(){const p=hls?.liveSyncPosition;if(p&&state.live&&p-v.currentTime>(isHost?2:8)){v.currentTime=p;play()}}
+setInterval(catchUp,2000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)catchUp()});
+$('mute').onclick=()=>send({t:'mute'});$('pause').onclick=()=>send({t:'pause'});
 function row(x,text,...extra){const li=el('li',''),l=el('label',''),c=el('input','');c.type='checkbox';c.value=x.id;l.append(c,' '+text);li.append(l,...extra);return li}
 const span=x=>when(x.start)+(x.end?' to '+new Date(x.end).toLocaleTimeString():' (now)');
-function lists(m){
-  $('hist').replaceChildren(...m.history.slice().reverse().map(h=>h.files?.length&&h.end?row(h,span(h),el('button','Stream now',()=>send({t:'play',id:h.id})),el('button','Schedule',()=>{const at=+new Date($('at').value);if(!(at>Date.now()))return $('note').textContent='Choose a future time first.';send({t:'schedule',id:h.id,at});$('note').textContent='Scheduled.'})):row(h,span(h)+(h.end?' (no recording)':''))));
-  $('sched').replaceChildren(...m.schedule.map(x=>{const li=el('li',when(x.at)+', recording from '+when(m.history.find(h=>h.id===x.of)?.start));li.append(el('button','Cancel',()=>send({t:'unschedule',id:x.id})));return li}));
-  $('plays').replaceChildren(...m.plays.slice().reverse().map(x=>row(x,span(x)+', recording from '+when(x.of))));
-}
+function lists(m){$('hist').replaceChildren(...m.history.slice().reverse().map(h=>row(h,span(h))))}
 document.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>$(b.dataset.all).querySelectorAll('input').forEach(c=>c.checked=true));
-document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const list=b.dataset.del,ids=[...$(list).querySelectorAll('input:checked')].map(c=>+c.value);if(ids.length&&confirm('Delete the selected items? Their recordings will be deleted too.'))send({t:'delete',list,ids})});
+document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const list=b.dataset.del,ids=[...$(list).querySelectorAll('input:checked')].map(c=>+c.value);if(ids.length&&confirm('Delete the selected items?'))send({t:'delete',list,ids})});
 $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;$('note').textContent='Uploading and processing the video, please wait...';
   const r=await fetch('/loop?token='+localStorage.token,{method:'POST',body:f});
   $('note').textContent=r.ok?'Video loop saved.':'The video could not be processed. Try an MP4.';$('file').value=''};
